@@ -71,6 +71,7 @@ import com.bilidown.app.data.BiliApi
 import com.bilidown.app.data.Prefs
 import com.bilidown.app.data.Quality
 import com.bilidown.app.download.DownloadManager
+import com.bilidown.app.update.AppUpdater
 import com.bilidown.app.util.formatSize
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
@@ -85,11 +86,12 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val versionName = remember {
         try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.1.0"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.2.0"
         } catch (_: Exception) {
-            "1.1.0"
+            "1.2.0"
         }
     }
+    val updateState by AppUpdater.state.collectAsStateWithLifecycle()
     val engine by DownloadManager.engine.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
@@ -554,6 +556,54 @@ fun SettingsScreen() {
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 24.dp)
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("应用更新", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            val (statusText, statusColor) = when (val st = updateState) {
+                                is AppUpdater.State.Checking -> "正在检查…" to MaterialTheme.colorScheme.onSurfaceVariant
+                                is AppUpdater.State.UpToDate -> "已是最新版本" to MaterialTheme.colorScheme.onSurfaceVariant
+                                is AppUpdater.State.Available ->
+                                    "发现新版本 v${st.version.versionName}（${formatSize(st.version.size)}）" to MaterialTheme.colorScheme.primary
+                                is AppUpdater.State.Downloading -> "正在下载 ${st.percent}%" to MaterialTheme.colorScheme.onSurfaceVariant
+                                is AppUpdater.State.Ready -> "已下载，点击「安装」" to Color(0xFF1BA35A)
+                                is AppUpdater.State.Failed -> "更新失败：${st.message}" to MaterialTheme.colorScheme.error
+                                else -> "启动时自动检查更新" to MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Text(statusText, fontSize = 12.sp, color = statusColor)
+                            val notes = (updateState as? AppUpdater.State.Available)?.version?.notes
+                            if (!notes.isNullOrBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    notes,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        when (val st = updateState) {
+                            is AppUpdater.State.Available -> Button(
+                                onClick = { scope.launch { AppUpdater.download(appCtx) } }
+                            ) { Text("下载更新") }
+                            is AppUpdater.State.Ready -> Button(
+                                onClick = {
+                                    val ok = AppUpdater.install(appCtx, st.file)
+                                    if (!ok) scope.launch { snackbar.showSnackbar("请在系统设置里允许「安装未知应用」，再回来点一次「安装」") }
+                                }
+                            ) { Text("安装") }
+                            is AppUpdater.State.Downloading -> TextButton(enabled = false, onClick = {}) { Text("下载中…") }
+                            is AppUpdater.State.Checking -> TextButton(enabled = false, onClick = {}) { Text("检查中…") }
+                            else -> TextButton(onClick = { scope.launch { AppUpdater.checkManually() } }) { Text("检查更新") }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "新版本安装包放在服务器上；App 每次启动会静默检查一次，有新版本时在这里显示「下载更新」，下载完点「安装」由系统安装器确认。",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

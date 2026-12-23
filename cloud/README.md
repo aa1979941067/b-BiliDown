@@ -13,6 +13,25 @@
 | GET | `/api/cloud/jobs/<id>` | 任务进度（phase/progress/state/error） |
 | GET | `/api/cloud/file/<id>` | 取回完成的文件 |
 | DELETE | `/api/cloud/jobs/<id>` | 取消 / 删除任务与临时文件 |
+| GET | `/api/app/version` | App 最新版本信息（读 `app/version.json`） |
+| GET | `/api/app/apk` | 下发最新 APK（`app/` 目录里 `version.json` 指定的文件） |
+
+### 应用内更新
+
+`app/version.json` 示例（发新版时改这里即可，无需改代码/重启服务）：
+
+```json
+{
+  "versionCode": 9,
+  "versionName": "1.2.0",
+  "apk": "BiliDown-v1.2.0.apk",
+  "size": 68500367,
+  "sha256": "13d25ff78feb116907c53d12d1a92e1da9da66ea7f5b0e10a88eb6a69c8122f5",
+  "notes": "本次更新内容（显示在 App 设置→关于 里）"
+}
+```
+
+App 启动时静默请求 `/api/app/version`，`versionCode` 大于当前版本才提示；下载 `/api/app/apk` 后校验 `sha256`，再通过 FileProvider 交给系统安装器（用户需确认；Android 8+ 需允许「安装未知应用」）。
 
 ## 依赖
 

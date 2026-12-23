@@ -37,6 +37,8 @@ COOKIE_FILE = BASE / "cookie.txt"
 USAGE_FILE = BASE / "usage.json"
 ACCOUNT_FILE = BASE / "account.json"
 LOG_FILE = BASE / "cloud.log"
+APP_DIR = BASE / "app"            # latest APK for in-app updates
+APP_META = APP_DIR / "version.json"  # {"versionCode":9,"versionName":"1.2.0","apk":"...apk","sha256":"...","notes":"..."}
 
 QUOTA_BYTES = 50 * 1024 * 1024
 TZ = ZoneInfo("Asia/Shanghai")
@@ -44,7 +46,7 @@ JOB_TTL = 48 * 3600
 FILE_TTL = 24 * 3600
 DEFAULT_REFERER = "https://www.bilibili.com/"
 
-for d in (BASE, FILES_DIR, JOBS_DIR):
+for d in (BASE, FILES_DIR, JOBS_DIR, APP_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 logging.basicConfig(
@@ -681,6 +683,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(200, {"ok": True, "job": job})
             elif path.startswith("/api/cloud/file/"):
                 self.handle_file(path[len("/api/cloud/file/"):].strip("/"))
+            elif path == "/api/app/version":
+                self.handle_app_version()
+            elif path == "/api/app/apk":
+                self.handle_app_apk()
             else:
                 self.send_json(404, {"ok": False, "error": "not found"})
         except Exception as e:
@@ -729,6 +735,46 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk)
         except (BrokenPipeError, ConnectionResetError):
             log.info("client disconnected during file %s", job_id)
+
+    def handle_app_version(self):
+        meta = read_json(APP_META, {}) or {}
+        name = str(meta.get("apk") or "")
+        fp = APP_DIR / name if name else None
+        if not name or fp is None or not fp.is_file():
+            self.send_json(404, {"ok": False, "error": "尚未发布新版安装包"})
+            return
+        self.send_json(200, {
+            "ok": True,
+            "versionCode": int(meta.get("versionCode") or 0),
+            "versionName": str(meta.get("versionName") or ""),
+            "size": fp.stat().st_size,
+            "sha256": str(meta.get("sha256") or ""),
+            "notes": str(meta.get("notes") or ""),
+        })
+
+    def handle_app_apk(self):
+        meta = read_json(APP_META, {}) or {}
+        name = str(meta.get("apk") or "")
+        fp = APP_DIR / name if name else None
+        if not name or fp is None or not fp.is_file():
+            self.send_json(404, {"ok": False, "error": "尚未发布新版安装包"})
+            return
+        size = fp.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.android.package-archive")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", 'attachment; filename="BiliDown.apk"')
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            with open(fp, "rb") as f:
+                while True:
+                    chunk = f.read(256 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            log.info("client disconnected during apk download")
 
     # -- POST ---------------------------------------------------------------
     def do_POST(self):

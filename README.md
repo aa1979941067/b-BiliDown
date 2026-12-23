@@ -14,6 +14,7 @@
 - 设置：默认画质、优先 H.264、仅 Wi-Fi、字幕（SRT）、下载引擎状态 / yt-dlp 更新
 - 账号（可选）：WebView 登录 B 站或手动粘贴 Cookie；登录状态检测、可用清晰度检测（yt-dlp 探测）
 - 云下载（可选，需自建服务端）：VPS 代下后 App 取回；设置 → 云下载 可看云端账号 / 今日剩余额度、上传本机登录信息
+- 应用内更新（需自建服务端）：每次启动静默检查服务器上的新版本；设置 → 关于 →「下载更新」下载并校验 sha256，再交给系统安装器安装
 
 ## 目录结构
 
@@ -22,6 +23,7 @@ app/src/main/java/com/bilidown/app/
   data/       数据模型、B 站接口（解析）、偏好设置、历史存储
   download/   下载引擎封装（yt-dlp）、前台下载服务
   cloud/      云下载服务客户端（CloudApi）
+  update/     应用内更新（AppUpdater）
   ui/         Compose 界面（首页 / 设置 / 历史）
   util/       格式化、文件打开 / 分享
 cloud/        可选的云下载服务端（Python，跑在 VPS 上）
@@ -65,6 +67,8 @@ gradle.bat -p . :app:assembleRelease
 它用 B 站 Web API 拿 DASH 流、ffmpeg 合并 mp4，并按 B 站账号 uid 记每天 50MB 额度。
 
 服务端配好后，把 `cloud.base` 和 `cloud.token` 写进 `local.properties` 重新编译，App 里就会出现云下载入口；未配置时该入口自动隐藏。
+
+发新版时：把新 APK 放到服务端 `/opt/bili-cloud/app/` 并更新同目录的 `version.json`（`versionCode` / `versionName` / `apk` / `sha256` / `notes`），已装旧版的用户启动 App 时就会看到更新提示，无需手动找安装包。
 
 ## 已知限制
 

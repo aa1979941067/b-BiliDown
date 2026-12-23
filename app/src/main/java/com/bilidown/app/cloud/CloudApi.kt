@@ -43,6 +43,14 @@ object CloudApi {
         val height: Int
     )
 
+    data class AppUpdate(
+        val versionCode: Int,
+        val versionName: String,
+        val size: Long,
+        val sha256: String,
+        val notes: String
+    )
+
     class CloudException(message: String) : IOException(message)
 
     private fun open(path: String, method: String, body: JSONObject? = null, readTimeout: Int = 30000): HttpURLConnection {
@@ -114,6 +122,76 @@ object CloudApi {
     fun ping(): Boolean {
         requestJson("/api/cloud/ping", "GET", readTimeout = 10000)
         return true
+    }
+
+    /** Latest app build published on the cloud server. */
+    fun appVersion(): AppUpdate {
+        val j = requestJson("/api/app/version", "GET", readTimeout = 15000)
+        return AppUpdate(
+            versionCode = j.optInt("versionCode", 0),
+            versionName = j.optString("versionName"),
+            size = j.optLong("size", 0),
+            sha256 = j.optString("sha256"),
+            notes = j.optString("notes")
+        )
+    }
+
+    /** Download the latest APK to [dest] (verifies sha256 when the server provides one). */
+    fun downloadApk(dest: File, version: AppUpdate, onProgress: (Long, Long) -> Unit, canceled: () -> Boolean): File {
+        val part = File(dest.parentFile, dest.name + ".part")
+        dest.parentFile?.mkdirs()
+        if (part.exists()) part.delete()
+        val c = open("/api/app/apk", "GET", null, readTimeout = 180000)
+        try {
+            val code = c.responseCode
+            if (code !in 200..299) {
+                val err = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                var msg = ""
+                try {
+                    msg = JSONObject(err).optString("error")
+                } catch (_: Exception) {
+                }
+                throw CloudException(msg.ifBlank { "下载更新失败（HTTP $code）" })
+            }
+            val total = c.contentLengthLong.takeIf { it > 0 } ?: version.size
+            var done = 0L
+            var lastMs = 0L
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            c.inputStream.use { input ->
+                FileOutputStream(part).use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        if (canceled()) throw InterruptedException("已取消")
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        done += n
+                        val now = System.currentTimeMillis()
+                        if (now - lastMs >= 200) {
+                            lastMs = now
+                            onProgress(done, total)
+                        }
+                    }
+                }
+            }
+            onProgress(done, total)
+            if (version.sha256.isNotBlank()) {
+                val got = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!got.equals(version.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw CloudException("安装包校验失败，请重试")
+                }
+            }
+            if (dest.exists()) dest.delete()
+            if (!part.renameTo(dest)) {
+                part.copyTo(dest, overwrite = true)
+                part.delete()
+            }
+            return dest
+        } finally {
+            c.disconnect()
+        }
     }
 
     fun quota(): CloudQuota {

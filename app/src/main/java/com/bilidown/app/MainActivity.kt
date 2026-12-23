@@ -8,9 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import com.bilidown.app.ui.AppRoot
 import com.bilidown.app.ui.BiliDownTheme
+import com.bilidown.app.update.AppUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val sharedLink = MutableStateFlow<String?>(null)
@@ -27,6 +30,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         requestNeededPermissions()
+        // Silent update check on every start (only surfaces something when a newer build exists).
+        lifecycleScope.launch { AppUpdater.checkSilently(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {

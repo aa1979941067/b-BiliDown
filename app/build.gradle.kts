@@ -30,8 +30,8 @@ android {
         applicationId = "com.bilidown.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.1.1"
+        versionCode = 9
+        versionName = "1.2.0"
         ndk {
             val abiProp = (project.findProperty("abiList") as String?)
                 ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
