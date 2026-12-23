@@ -1,0 +1,7 @@
+# 复制为 local.properties 并修改（该文件不进仓库）
+# 本机 Android SDK 路径（Windows 下反斜杠要转义）
+sdk.dir=C\:\\Android\\sdk
+
+# 可选：云下载服务（自建，见 cloud/README.md）。不填则 App 不显示云下载入口
+cloud.base=https://your-cloud-host/cloud
+cloud.token=your-cloud-token

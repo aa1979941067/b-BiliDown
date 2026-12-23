@@ -1,0 +1,15 @@
+[Unit]
+Description=BiliDown cloud download service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /opt/bili-cloud/cloud_server.py
+WorkingDirectory=/opt/bili-cloud
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

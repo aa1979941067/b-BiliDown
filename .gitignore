@@ -1,0 +1,32 @@
+# Gradle / build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local config & signing secrets (never commit)
+local.properties
+keystore.properties
+keystore/
+*.jks
+*.keystore
+*.p12
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local logs / temp
+*.log
+*.part
